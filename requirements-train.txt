@@ -1,3 +1,4 @@
+# 학습·평가(train.py, evaluate.py, tools/)용 추가 패키지
 -r requirements.txt
 pesq==0.0.4
-pandas
+pandas==3.1.1

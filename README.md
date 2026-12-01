@@ -2,6 +2,7 @@
 
 - **팀명:** 늙크크
 - **제출 회차:** 1차
+- **제출 버전:** 런어스 제출 글에 적은 커밋 해시
 
 단일 채널 16 kHz 음성 향상 모델입니다. 압축 크기와 위상을 병렬로 추정하는 MP-SENet을 사용합니다.
 대규모 DNS Challenge 데이터로 사전학습된 공개 가중치에서 출발해(아래 4절, 출처와 라이선스 명시),
@@ -14,14 +15,24 @@
 
 ## 1. 설치
 
-Python 3.10 이상이 필요합니다. 추론은 GPU 없이 CPU로도 동작합니다.
+**Python 3.12**에서 시험했습니다(3.12.16, Windows 11). 추론은 GPU 없이 CPU로도 동작합니다.
 
 ```bash
 python -m venv .venv
 # Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt          # 추론용: torch, numpy, scipy, soundfile
-pip install -r requirements-train.txt    # 학습·평가용: + pesq==0.0.4, pandas
+pip install -r requirements.txt          # 추론용
+pip install -r requirements-train.txt    # 학습·평가용 (선택)
 ```
+
+| 패키지 | 버전 | 용도 |
+| :--- | :--- | :--- |
+| torch | 2.15.0 | 모델 추론 |
+| numpy | 2.5.4 | 배열 처리 |
+| scipy | 1.18.1 | 리샘플링 (16 kHz가 아닌 입력에만 사용) |
+| soundfile | 0.14.0 | WAV 읽기/쓰기 |
+| pesq, pandas | 0.0.4, 3.1.1 | 평가와 학습 기록 (추론에는 불필요) |
+
+빈 가상환경에 `requirements.txt`만 설치하고, 새로 clone한 저장소에서 `python main.py`가 동작하는 것을 확인했습니다.
 
 ## 2. 추론 (제출 실행 방법)
 
@@ -36,7 +47,8 @@ python main.py --device cpu                            # GPU가 있어도 CPU �
 - `input/`의 모든 `.wav`를 처리해 `output/`에 **같은 파일명**으로 저장합니다.
 - 출력은 입력과 같은 샘플링 주파수, 채널 수, 샘플 수, 샘플 형식(예: PCM_16)을 유지합니다. 16 kHz가 아닌 입력은 16 kHz로 바꿔 처리한 뒤 원래 주파수로 되돌립니다.
 - 가중치는 저장소의 [weights/best.pt](weights/best.pt)를 상대 경로로 읽습니다. 개인 PC 절대 경로를 수정할 곳은 없고, 추론 중에 추가로 다운로드하는 파일도 없습니다.
-- 처리 시간: 3초 파일당 약 5초 (노트북 CPU 기준). 긴 파일은 4초 단위로 겹쳐 처리해 이어 붙입니다.
+- 처리 시간: 3초 파일당 약 5초 (노트북 CPU 기준), 483개면 약 40분입니다. GPU가 있으면 자동으로 사용합니다. 긴 파일은 4초 단위로 겹쳐 처리해 이어 붙입니다.
+- `output/`에는 입력 WAV 하나당 같은 이름의 WAV 하나만 만들고, 다른 파일은 쓰지 않습니다.
 
 ## 3. 모델
 
@@ -60,7 +72,21 @@ noisy ─► RMS 정규화 ─► STFT (Hann 400, hop 100, n_fft 400)
 
 ### 사전학습 가중치 (외부 자료)
 - **출처:** MP-SENet 공식 저장소 <https://github.com/yxlu-0102/MP-SENet>의 `best_ckpt/g_best_dns`. DNS Challenge 데이터로 저자들이 학습한 가중치입니다. MIT License, Copyright (c) 2023 Yexin Lu ([licenses/MP-SENet-LICENSE](licenses/MP-SENet-LICENSE)).
-- **변환:** [tools/import_official_mpsenet.py](tools/import_official_mpsenet.py)로 이 저장소 형식으로 바꿔 [weights/pretrained_mpsenet_dns.pt](weights/pretrained_mpsenet_dns.pt)에 두었습니다.
+- **버전:** 공식 저장소 커밋 `89932cfe90d1dacb8e170e4a331d762462c21792` (2025-05-19)
+- **적용 방식**
+  - 모델 코드는 공식 구현을 [src/mpnet.py](src/mpnet.py)로 옮겼습니다. 공식 가중치를 그대로 불러오며, 출력이 공식 코드와 같음을 확인했습니다.
+  - 가중치는 [tools/import_official_mpsenet.py](tools/import_official_mpsenet.py)로 이 저장소 형식으로 바꿔 [weights/pretrained_mpsenet_dns.pt](weights/pretrained_mpsenet_dns.pt)에 두었습니다.
+  - 이 가중치를 시작점으로 아래처럼 미세조정했습니다.
+
+### 외부 데이터
+외부 데이터는 **학습용 잡음**과 **가중치 선택용 unseen 평가셋**에만 썼습니다. 둘은 잡음 종류가 겹치지 않게 나눴습니다. 음성은 모두 챌린지 데이터만 썼고, 챌린지 validation은 학습에 쓰지 않았습니다.
+
+| 데이터셋 | 출처·버전 | 사용 범위 | 학습에 사용 | 평가(unseen)에만 사용 |
+| :--- | :--- | :--- | :--- | :--- |
+| DEMAND (CC BY 4.0) | Zenodo record 1227121, `*_16k.zip` | 17개 환경의 1번 채널(`ch01.wav`), 환경 단위로 나눔 | 11개: DLIVING, DWASHING, NFIELD, NPARK, OHALLWAY, OOFFICE, PRESTO, PSTATION, SPSQUARE, TBUS, TCAR | 6개: DKITCHEN, NRIVER, OMEETING, PCAFETER, STRAFFIC, TMETRO |
+| ESC-50 (CC BY-NC 3.0) | GitHub `karolpiczak/ESC-50` master (2026-11-25 받음), 44.1 → 16 kHz | 50개 클래스 2000개 클립 전체(5개 fold 모두), fold가 아니라 클래스 단위로 나눔 | 나머지 38개 클래스 | 12개: dog, rain, crying_baby, door_wood_knock, helicopter, chainsaw, siren, keyboard_typing, vacuum_cleaner, church_bells, clapping, engine |
+
+나누는 목록은 [tools/make_unseen_set.py](tools/make_unseen_set.py)의 `HELDOUT_DEMAND`, `HELDOUT_ESC`에 있고, [tools/prepare_noise.py](tools/prepare_noise.py)가 학습 잡음에서 이 목록을 빼는지 확인합니다.
 ### 미세조정 (제출 가중치)
 [train.py](train.py)는 사전학습 가중치에서 시작하는 미세조정(`--init`)과 처음부터 학습하는 것을 모두 지원합니다. Colab GPU(T4)에서 [colab_train.ipynb](colab_train.ipynb)로 실행했습니다.
 
