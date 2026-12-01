@@ -1,0 +1,8 @@
+{
+  "split": "validation",
+  "files": 164,
+  "source": "weights/best.pt",
+  "pesq_wb": 3.295593211563622,
+  "pesq_failures": 0,
+  "snr_db": 19.680948250956593
+}

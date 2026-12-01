@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+# dataset is distributed separately; never commit audio
+train/
+validation/
+input/
+output/
+*.wav
+*.npy
+# training runs (copy only the selected weights into weights/)
+runs/
+*.tmp
+last.pt

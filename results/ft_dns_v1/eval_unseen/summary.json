@@ -1,0 +1,8 @@
+{
+  "split": "unseen",
+  "files": 164,
+  "source": "weights/best.pt",
+  "pesq_wb": 2.7294256498173968,
+  "pesq_failures": 0,
+  "snr_db": 16.19504414272528
+}
