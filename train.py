@@ -81,15 +81,21 @@ def parse_args(argv=None):
     ap.add_argument("--out", required=True, help="run directory (checkpoints, logs)")
     ap.add_argument("--epochs", type=int, default=100)
     ap.add_argument("--batch", type=int, default=4)
+    ap.add_argument("--val-batch", type=int, default=8,
+                    help="validation / unseen batch size (lower it for attention-heavy models)")
     ap.add_argument("--segment", type=float, default=2.0, help="training crop length in seconds")
     ap.add_argument("--lr", type=float, default=5e-4)
     ap.add_argument("--lr-decay", type=float, default=0.99, help="per-epoch exponential decay")
     ap.add_argument("--remix-prob", type=float, default=0.5, help="probability of remixing noise")
     ap.add_argument("--snr-min", type=float, default=-5.0)
     ap.add_argument("--snr-max", type=float, default=20.0)
-    ap.add_argument("--ext-noise", default=None,
-                    help="external noise bank: .npz from tools/prepare_noise.py or a folder of 16 kHz WAVs")
+    ap.add_argument("--ext-noise", default=None, nargs="+",
+                    help="external noise bank(s): .npz from tools/prepare_noise.py or folders of 16 kHz WAVs")
     ap.add_argument("--ext-prob", type=float, default=0.5, help="share of remixes that use external noise")
+    ap.add_argument("--babble-prob", type=float, default=0.0,
+                    help="share of remix sources that are synthetic babble from other train speakers")
+    ap.add_argument("--mix2-prob", type=float, default=0.0,
+                    help="share of remixes that overlap a second noise source")
     ap.add_argument("--unseen-data", default=None,
                     help="folder containing <unseen-split>/samples.csv (tools/make_unseen_set.py)")
     ap.add_argument("--unseen-split", default="unseen")
@@ -144,17 +150,17 @@ def main(argv=None):
                           dropout=0.1 if args.dropout is None else args.dropout)
     root = Path(args.data)
     t0 = time.perf_counter()
-    _, tr_noisy, tr_clean = load_split(root, "train", args.limit_train)
+    tr_rows, tr_noisy, tr_clean = load_split(root, "train", args.limit_train)
     _, va_noisy, va_clean = load_split(root, "validation", args.limit_val)
     un_loader = None
     if args.unseen_data:
         _, un_noisy, un_clean = load_split(Path(args.unseen_data), args.unseen_split, args.limit_val)
-        un_loader = DataLoader(PairDataset(un_noisy, un_clean), batch_size=8, shuffle=False)
-    ext_noise = load_noise_bank(args.ext_noise) if args.ext_noise else None
+        un_loader = DataLoader(PairDataset(un_noisy, un_clean), batch_size=args.val_batch, shuffle=False)
+    ext_noise = [load_noise_bank(p) for p in args.ext_noise] if args.ext_noise else None   # one list per bank
     print(f"data: train {len(tr_noisy)} / validation {len(va_noisy)} pairs"
           + (f" / unseen {len(un_loader.dataset)} pairs" if un_loader else "")
-          + (f" / external noise {len(ext_noise)} clips, {sum(map(len, ext_noise)) / SAMPLE_RATE / 60:.0f} min"
-             if ext_noise else "")
+          + "".join(f" / noise bank {i}: {len(b)} clips, {sum(map(len, b)) / SAMPLE_RATE / 60:.0f} min"
+                    for i, b in enumerate(ext_noise or []))
           + f" ({time.perf_counter() - t0:.1f}s)", flush=True)
     select = args.select if args.select != "auto" else ("unseen" if un_loader else "val")
     if select in ("unseen", "mean") and un_loader is None:
@@ -162,11 +168,13 @@ def main(argv=None):
 
     train_set = RemixDataset(tr_noisy, tr_clean, int(args.segment * SAMPLE_RATE),
                              args.remix_prob, (args.snr_min, args.snr_max),
-                             ext_noise=ext_noise, ext_prob=args.ext_prob)
+                             ext_noise=ext_noise, ext_prob=args.ext_prob,
+                             mix2_prob=args.mix2_prob, babble_prob=args.babble_prob,
+                             speakers=[r["segment_id"].split("_")[0] for r in tr_rows])
     train_loader = DataLoader(train_set, batch_size=args.batch, shuffle=True, drop_last=True,
                               num_workers=args.workers, pin_memory=device.type == "cuda",
                               persistent_workers=args.workers > 0)
-    val_loader = DataLoader(PairDataset(va_noisy, va_clean), batch_size=8, shuffle=False)
+    val_loader = DataLoader(PairDataset(va_noisy, va_clean), batch_size=args.val_batch, shuffle=False)
 
     gen = build_generator(cfg).to(device)
     if init_state is not None:

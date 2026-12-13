@@ -3,3 +3,7 @@ torch==2.15.0
 numpy==2.5.4
 scipy==1.18.1
 soundfile==0.14.0
+onnxruntime==1.32.0
+einops==0.8.2
+rotary-embedding-torch==0.9.2
+packaging==26.4

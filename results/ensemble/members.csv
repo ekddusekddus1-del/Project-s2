@@ -1,0 +1,13 @@
+name,model,val_pesq,unseen_pesq,decision
+ours,MP-SENet DNS + fine-tune e20 + 2nd fine-tune e17 (this repo; weights/best.pt),3.302,2.745,used (0.2)
+tl,TF-Locoformer DNS-Interspeech2020 (MERL) zero-shot,3.297,2.779,used (0.3)
+tlft,TF-Locoformer DNS + fine-tune e13 (this repo; weights/tflocoformer_ft.pt),3.393,2.882,used (0.4)
+mf2,"MossFormer2_SE_48K (ClearerVoice), as shipped (scipy resampling)",2.686,2.191,used (0.1)
+ours_v1,MP-SENet DNS + fine-tune e20 (1st-round submission),3.296,2.729,replaced by ours
+mpdns,MP-SENet DNS (official) zero-shot,3.176,2.622,rejected: no gain next to ours
+zip,ZipEnhancer (ModelScope) zero-shot,3.080,2.599,rejected: +0.002 at weight 0.1
+zipft,ZipEnhancer + fine-tune e3 (this repo),3.267,2.681,rejected: worse in ensembles than zip
+mossgan,MossFormerGAN_SE_16K (ClearerVoice),3.135,2.588,rejected: 30 s/file for < +0.01
+frcrn,FRCRN_SE_16K (ClearerVoice),2.710,2.170,rejected: lowers every ensemble
+dfn3,DeepFilterNet3 v0.5.6,2.137,1.839,rejected: lowers every ensemble
+tfgridnet,TF-GridNet URGENT25 (41-file subset only),,,"rejected: 2.46 vs ours 2.74 on subset, 55 s/file"

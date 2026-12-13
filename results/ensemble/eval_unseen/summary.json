@@ -1,0 +1,8 @@
+{
+  "split": "unseen",
+  "files": 164,
+  "source": "main.py default ensemble (ours 0.2, tl 0.3, tlft 0.4, mf2 0.1)",
+  "pesq_wb": 2.940669051757673,
+  "pesq_failures": 0,
+  "snr_db": 17.490730217184304
+}

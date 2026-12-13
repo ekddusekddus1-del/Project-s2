@@ -1,0 +1,8 @@
+{
+  "split": "val",
+  "files": 164,
+  "source": "main.py default ensemble (ours 0.2, tl 0.3, tlft 0.4, mf2 0.1)",
+  "pesq_wb": 3.460819572937198,
+  "pesq_failures": 0,
+  "snr_db": 21.108345734581228
+}

@@ -28,7 +28,7 @@ class ModelConfig:
     conv_kernel: int = 31
     dropout: float = 0.1
     mask_beta: float = 2.0    # mask upper bound (LearnableSigmoid beta)
-    arch: str = "conformer"   # "conformer" (Generator) or "mpnet" (official TS-Transformer, src/mpnet.py)
+    arch: str = "conformer"   # "conformer" (Generator), "mpnet" (src/mpnet.py), "zipenhancer", "tflocoformer"
 
     def to_dict(self):
         return asdict(self)
@@ -277,6 +277,14 @@ def build_generator(cfg: ModelConfig) -> nn.Module:
         return MPNet(cfg)
     if cfg.arch == "conformer":
         return Generator(cfg)
+    if cfg.arch == "zipenhancer":
+        from .zipenhancer.model import ZipEnhancer
+        gen = ZipEnhancer()
+        gen.cfg = cfg                       # STFT settings for src/enhance.py (400/100/400, compress 0.3)
+        return gen
+    if cfg.arch == "tflocoformer":
+        from .tflocoformer.model import TFLocoformer
+        return TFLocoformer(cfg)            # STFT conversion inside (src/tflocoformer/model.py)
     raise ValueError(f"unknown arch {cfg.arch!r}")
 
 
